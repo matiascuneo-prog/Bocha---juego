@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#171923">
+<title>Bocha: el Batman de Tristán</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:#171923;color:#f4e8c8;font-family:monospace}
+body{display:flex;justify-content:center;padding:12px; padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+#game{width:min(100%,1000px)}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+h1{font-size:clamp(17px,3vw,25px);margin:0;color:#f7d77b;text-shadow:2px 2px #5b342d}
+#status{font-size:12px;color:#b9c7c3}
+#screen{position:relative;border:4px solid #e6c98b;background:#263b42;box-shadow:0 8px 0 #080b10;overflow:hidden}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;cursor:crosshair;touch-action: manipulation}
+#hud{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:12px}
+#dialogue{background:#252b39;border:3px solid #d4b879;padding:12px;min-height:104px;line-height:1.45}
+#speaker{color:#f7d77b;font-weight:bold;margin-bottom:5px}
+#text{font-size:14px}
+#actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+button{font:inherit;font-size:14px;color:#f8ebc9;background:#4b5961;border:2px solid #d4b879;padding:10px 12px;cursor:pointer;touch-action:manipulation;min-height:42px}
+button:hover{background:#697b78;color:white}
+button:active{background:#697b78;transform:translateY(1px)}
+#inventory{min-width:180px;background:#252b39;border:3px solid #d4b879;padding:9px}
+#inventory strong{display:block;color:#f7d77b;margin-bottom:7px}
+.item{font-size:12px;padding:4px 0;border-bottom:1px solid #46505a}
+#hint{font-size:11px;color:#aebbb3;margin-top:8px}
+@media(max-width:650px){body{padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}#hud{grid-template-columns:1fr}#inventory{min-width:0}.item{display:inline-block;margin-right:12px}#text{font-size:13px}}
+</style>
+</head>
+<body>
+<div id="game">
+<header><h1>BOCHA: EL BATMAN DE TRISTÁN</h1><div id="status">Misión 1 · Centro de Montevideo</div></header>
+<div id="screen"><canvas id="scene" width="960" height="540" aria-label="Feria de Tristán Narvaja"></canvas></div>
+<div id="hud">
+<section>
+<div id="dialogue">
+<div id="speaker">BOCHA</div>
+<div id="text">Domingo de mañana. Tristán Narvaja está a reventar. En algún puesto hay un muñeco de Batman que Bocha necesita para completar su colección. Tocá el botón para comenzar.</div>
+<div id="actions"><button type="button" id="startButton">¡A buscar ese Batman!</button></div>
+</div>
+<div id="hint">Controles: tocá personajes y objetos (o hacé clic). Los elementos que recojas aparecen en el inventario.</div>
+</section>
+<aside id="inventory"><strong>INVENTARIO</strong><div id="items"><div class="item">Vacío por ahora</div></div><div class="item" id="money">Dinero: $100</div></aside>
+</div>
+</div>
+<script>
+(function(){
+'use strict';
+const c=document.getElementById('scene');
+const ctx=c.getContext('2d');
+if(!ctx){document.getElementById('text').textContent='Este navegador no pudo iniciar el dibujo del juego.';return;}
+ctx.imageSmoothingEnabled=false;
+const W=960,H=540;
+let money=100,inventory=[],intro=true,mateTaken=false,coinTaken=false,gotReward=false,bought=false,selected='';
+const spots=[
+{id:'vendor',x:650,y:255,w:145,h:230},
+{id:'tito',x:365,y:260,w:130,h:210},
+{id:'mate',x:230,y:355,w:65,h:55},
+{id:'coin',x:545,y:455,w:50,h:35},
+{id:'batman',x:780,y:325,w:100,h:105},
+{id:'sign',x:25,y:25,w:260,h:55}
+];
+function rect(x,y,w,h,col){ctx.fillStyle=col;ctx.fillRect(x,y,w,h)}
+function pxText(t,x,y,size=14,col='#fff1cf'){ctx.fillStyle=col;ctx.font=`bold ${size}px monospace`;ctx.fillText(t,x,y)}
+function drawPerson(x,y,shirt,pants,glasses=false,cap=false){
+ rect(x-25,y+100,58,8,'#27302b');
+ rect(x-18,y+67,15,36,pants);rect(x+5,y+67,15,36,pants);
+ rect(x-22,y+98,22,9,'#302b2a');rect(x+3,y+98,23,9,'#302b2a');
+ rect(x-27,y+22,58,52,shirt);rect(x-34,y+29,10,42,shirt);rect(x+28,y+29,10,42,shirt);
+ rect(x-9,y+13,19,15,'#d99c70');rect(x-29,y-28,58,48,'#d99c70');
+ rect(x-29,y-31,58,13,'#49302a');rect(x-34,y-20,8,26,'#49302a');rect(x+25,y-21,9,24,'#49302a');
+ if(cap){rect(x-32,y-35,64,9,'#6e4733');rect(x-25,y-42,48,8,'#6e4733');}
+ rect(x-17,y-10,7,5,'#352722');rect(x+10,y-10,7,5,'#352722');rect(x-5,y+4,12,4,'#8b4e42');
+ if(glasses){rect(x-23,y-15,20,13,'#252b32');rect(x+4,y-15,20,13,'#252b32');rect(x-3,y-11,8,3,'#252b32');rect(x-20,y-12,14,7,'#9bc3c0');rect(x+7,y-12,14,7,'#9bc3c0');}
+}
+function drawBocha(){
+ const x=145,y=355;
+ rect(x-28,y+100,68,8,'#74614b');
+ rect(x-21,y+65,19,39,'#394d68');rect(x+5,y+65,19,39,'#394d68');
+ rect(x-25,y+99,25,10,'#282b30');rect(x+2,y+99,28,10,'#282b30');
+ rect(x-39,y+18,82,58,'#426b58');rect(x-48,y+27,12,44,'#426b58');rect(x+40,y+27,12,44,'#426b58');
+ rect(x-15,y+36,32,25,'#d4b879');rect(x-10,y+41,22,15,'#a84b40');pxText('8 BIT',x-9,y+52,8,'#fff1cf');
+ rect(x-36,y-40,74,58,'#dca477');rect(x-36,y-48,68,14,'#59382b');rect(x-42,y-34,9,28,'#59382b');rect(x+26,y-36,12,25,'#59382b');
+ rect(x-23,y-22,9,6,'#342720');rect(x+10,y-22,9,6,'#342720');rect(x-28,y-27,24,16,'#252b32');rect(x+5,y-27,24,16,'#252b32');rect(x-5,y-22,11,4,'#252b32');rect(x-25,y-24,17,10,'#9bc3c0');rect(x+8,y-24,17,10,'#9bc3c0');
+ rect(x-3,y-2,14,4,'#8b4e42');
+}
+function draw(){
+ rect(0,0,W,H,'#9bb8ad');rect(0,0,W,210,'#8ca99f');
+ rect(0,45,180,180,'#c6a98b');rect(18,65,45,65,'#5f7775');rect(83,65,45,65,'#5f7775');rect(145,65,25,65,'#5f7775');
+ rect(750,35,210,190,'#d3b58d');rect(775,65,42,65,'#607b78');rect(840,65,42,65,'#607b78');rect(905,65,40,65,'#607b78');
+ rect(0,205,W,335,'#b7a17b');
+ for(let y=220;y<540;y+=38){rect(0,y,W,2,'#9b876a');for(let x=(y%76?0:48);x<W;x+=96)rect(x,y,2,38,'#a18d70');}
+ rect(205,175,300,18,'#783f3a');for(let x=210;x<505;x+=40)rect(x,175,20,18,'#e6c98b');
+ rect(205,193,300,100,'#73513b');rect(220,210,270,65,'#a47b51');
+ for(let i=0;i<7;i++){rect(220+i*37,225,30,35,['#526d69','#a64f3e','#d2b76d'][i%3]);rect(220+i*37,225,30,5,'#e0c48b');}
+ rect(615,155,290,25,'#3e5d59');for(let x=620;x<900;x+=40)rect(x,155,20,25,'#d4b879');
+ rect(625,180,270,140,'#79563c');rect(640,195,240,95,'#b38a59');
+ for(let i=0;i<5;i++){rect(650+i*43,220,25,38,'#4e5965');rect(655+i*43,225,15,22,['#c84b42','#d4b879','#527e9a'][i%3]);}
+ rect(20,20,275,52,'#293b3d');rect(25,25,265,42,'#e5c98b');pxText('FERIA TRISTÁN NARVAJA',36,52,17,'#344746');
+ rect(610,305,300,18,'#4b3328');
+ drawPerson(425,310,'#b84e3e','#344a53',false,true);
+ drawPerson(710,300,'#496e6b','#4c3c36',false,false);
+ drawBocha();
+ if(!mateTaken){rect(242,358,18,22,'#8a5a34');rect(248,350,7,12,'#4d3027');rect(258,352,18,3,'#b9b4a0');}
+ if(!coinTaken){rect(557,463,18,8,'#d8b94f');rect(560,460,12,3,'#f7e38b');}
+ if(!bought){rect(805,224,32,50,'#222b39');rect(799,218,44,12,'#222b39');rect(809,211,24,13,'#222b39');rect(801,230,8,18,'#222b39');rect(834,230,8,18,'#222b39');rect(811,232,20,17,'#e5c94d');pxText('BATMAN',790,300,12,'#fff1cf');}
+ else{rect(805,224,32,50,'#222b39');pxText('¡TUYO!',796,300,13,'#fff1cf');}
+ pxText('TITO',395,425,12,'#2c3736');pxText('PUESTO DE COLECCIONISMO',618,340,11,'#fff1cf');
+ if(selected){const s=spots.find(z=>z.id===selected);if(s){ctx.strokeStyle='#ffe58a';ctx.lineWidth=3;ctx.strokeRect(s.x,s.y,s.w,s.h);}}
+}
+function refreshInventory(){
+ document.getElementById('items').innerHTML=inventory.length?inventory.map(i=>'<div class="item">◆ '+i+'</div>').join(''):'<div class="item">Vacío por ahora</div>';
+ document.getElementById('money').textContent='Dinero: $'+money;
+}
+function say(who,msg,buttons=[]){
+ document.getElementById('speaker').textContent=who.toUpperCase();
+ document.getElementById('text').textContent=msg;
+ const a=document.getElementById('actions');a.innerHTML='';
+ buttons.forEach(b=>{const el=document.createElement('button');el.type='button';el.textContent=b.label;el.addEventListener('click',b.fn);a.appendChild(el);});
+}
+function closeIntro(){
+ if(!intro)return;
+ intro=false;
+ say('Bocha','Primero voy a preguntar por el muñeco. ¡No me vuelvo a casa sin el Caballero de la Noche!');
+}
+document.getElementById('startButton').addEventListener('click',function(e){e.preventDefault();closeIntro();});
+function addItem(item){if(!inventory.includes(item))inventory.push(item);refreshInventory();}
+function clickSpot(id){
+ if(intro)return;
+ if(id==='vendor'){
+  if(bought){say('Puesto de coleccionismo','El vendedor ya te despidió con una sonrisa. El Batman está bien sujeto en tu mochila.');return;}
+  say('Vendedor','Ese Batman es una joyita. Te lo dejo a $250. No acepto promesas de futuras riquezas, ni figuritas repetidas.',[
+   {label:'¿No me hacés precio?',fn:()=>say('Vendedor','¡A $250 está regalado, bo! Mirá esa capa. Es casi una reliquia.')},
+   {label:'Volver',fn:()=>say('Bocha','Voy a tener que conseguir unos pesos más.')}
+  ]);
+ }else if(id==='tito'){
+  if(gotReward){say('Tito','¡Vamo arriba! Ese mate me salvó la mañana. ¡Suerte con el Batman!');return;}
+  if(inventory.includes('Mate de calabaza')){
+   say('Tito','¡Pa! ¿Ese mate es para mí? Hace una hora que estoy esperando que alguien me cebe uno.',[
+    {label:'Dárselo',fn:()=>{inventory=inventory.filter(i=>i!=='Mate de calabaza');gotReward=true;money+=100;refreshInventory();say('Tito','¡Un fenómeno! Tomá, encontré estos $100 en el bolsillo del termo. Son tuyos, bo.');}}
+   ]);
+  }else say('Tito','Bo, estoy seco. Me olvidé el mate en casa y no arranco sin uno. Si me conseguís uno, te doy una mano. ¿Viste cómo está la feria hoy?');
+ }else if(id==='mate'){
+  if(mateTaken){say('Bocha','De acá ya no queda nada.');return;}
+  mateTaken=true;addItem('Mate de calabaza');say('Bocha','Un mate de calabaza. Está impecable. A alguien le va a venir bárbaro.');draw();
+ }else if(id==='coin'){
+  if(coinTaken){say('Bocha','Ya revisé debajo de esa caja. No hay más tesoros.');return;}
+  coinTaken=true;money+=50;refreshInventory();say('Bocha','¡Mirá lo que había debajo de la caja! $50. La suerte del buscador de ofertas.');draw();
+ }else if(id==='batman'){
+  if(bought){say('Bocha','Mi nuevo Batman. La pieza que le faltaba a la colección.');return;}
+  if(money>=250){money-=250;bought=true;addItem('Muñeco de Batman');say('Bocha','¡SÍ! ¡El Batman es mío! Misión cumplida. Ahora sí puedo volver a casa como un campeón.');document.getElementById('status').textContent='Misión 1 completada ✓';draw();refreshInventory();}
+  else say('Bocha','Ese es. Batman clásico, capa negra… Lo necesito. Pero todavía me faltan $'+(250-money)+'.');
+ }
+}
+function canvasPoint(e){
+ const r=c.getBoundingClientRect();
+ return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
+}
+c.addEventListener('pointerup',function(e){
+ if(e.pointerType==='mouse'&&e.button!==0)return;
+ e.preventDefault();
+ const p=canvasPoint(e);
+ const hit=spots.slice().reverse().find(s=>p.x>=s.x&&p.x<=s.x+s.w&&p.y>=s.y&&p.y<=s.y+s.h);
+ if(hit)clickSpot(hit.id);
+},{passive:false});
+c.addEventListener('pointermove',function(e){
+ if(e.pointerType!=='mouse')return;
+ const p=canvasPoint(e);
+ selected=spots.find(s=>p.x>=s.x&&p.x<=s.x+s.w&&p.y>=s.y&&p.y<=s.y+s.h)?.id||'';
+ draw();
+});
+draw();refreshInventory();
+})();
+</script>
+</body>
+</html>
