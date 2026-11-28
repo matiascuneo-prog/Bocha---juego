@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0d0e15">
+<title>Bocha: El Batman de Tristán (Edición Thimbleweed)</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  body {
+    margin: 0;
+    padding: 8px;
+    background: #090a0f;
+    color: #e8dec8;
+    font-family: 'Press Start 2P', monospace;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+  #game {
+    width: min(100%, 960px);
+    background: #12131c;
+    border: 4px solid #3c3e52;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.9), inset 0 0 0 2px #08090d;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    background: #1a1c29;
+    border-bottom: 3px solid #08090d;
+  }
+  h1 {
+    font-size: clamp(10px, 2vw, 15px);
+    margin: 0;
+    color: #f4c668;
+    text-shadow: 2px 2px #08090d;
+  }
+  #money {
+    font-size: clamp(9px, 1.8vw, 12px);
+    color: #7ee081;
+    text-shadow: 2px 2px #08090d;
+  }
+  #wrap {
+    position: relative;
+    line-height: 0;
+    background: #000;
+    cursor: crosshair;
+  }
+  canvas#scene {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16/9;
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    touch-action: manipulation;
+  }
+  /* Efecto sutil de monitor CRT */
+  #crt {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.18) 50%);
+    background-size: 100% 4px;
+  }
+  #start {
+    position: absolute;
+    inset: 0;
+    background: rgba(10, 12, 18, 0.92);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 20px;
+    line-height: 1.8;
+    z-index: 10;
+  }
+  #card {
+    max-width: 520px;
+    background: #1f2233;
+    border: 4px solid #d3a95c;
+    padding: 24px;
+    box-shadow: 8px 8px #050608;
+  }
+  #card h2 {
+    color: #f4cc79;
+    margin: 0 0 14px;
+    font-size: clamp(13px, 2.5vw, 18px);
+    text-shadow: 2px 2px #000;
+  }
+  #card p {
+    font-size: 10px;
+    color: #cbd2e6;
+    margin-bottom: 14px;
+  }
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  #play {
+    padding: 14px 22px;
+    background: #9e5b28;
+    border: 3px solid #f0cb7c;
+    color: #fff;
+    font-size: 11px;
+    box-shadow: 4px 4px #08090d;
+  }
+  #play:hover { background: #b86c32; }
+
+  /* Barra de estado estilo SCUMM */
+  #sentence {
+    background: #0d0e15;
+    color: #f4c668;
+    text-align: center;
+    padding: 8px 6px;
+    font-size: clamp(9px, 1.6vw, 11px);
+    border-top: 3px solid #2b2e42;
+    border-bottom: 3px solid #2b2e42;
+    min-height: 30px;
+    letter-spacing: 0.5px;
+  }
+
+  /* Panel inferior tipo Thimbleweed Park */
+  #scumm-panel {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    background: #161824;
+    padding: 10px;
+    gap: 10px;
+    min-height: 135px;
+  }
+  #verbs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+  .verb {
+    background: #232638;
+    border: 2px solid #3c405c;
+    color: #9ba3c2;
+    font-size: clamp(8px, 1.4vw, 10px);
+    padding: 8px 4px;
+    text-align: center;
+    text-shadow: 1px 1px #08090d;
+  }
+  .verb:hover { color: #fff; border-color: #6b729e; }
+  .verb.active {
+    background: #473854;
+    border-color: #d896ff;
+    color: #f3c6ff;
+  }
+
+  #inv-wrap {
+    background: #10111a;
+    border: 2px solid #2e3147;
+    padding: 6px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .inv-slot {
+    background: #191b29;
+    border: 2px solid #2a2d42;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    font-size: 7px;
+    color: #c5cce0;
+    text-align: center;
+    cursor: pointer;
+    position: relative;
+  }
+  .inv-slot.selected {
+    border-color: #f4c668;
+    background: #2f2a24;
+    color: #fff;
+  }
+  .inv-slot canvas {
+    width: 28px;
+    height: 28px;
+    image-rendering: pixelated;
+    margin-bottom: 3px;
+  }
+
+  @media (max-width: 680px) {
+    #scumm-panel { grid-template-columns: 1fr; }
+    .verb { padding: 10px 4px; }
+  }
+</style>
+</head>
+<body>
+
+<main id="game">
+  <header>
+    <h1>BOCHA: EL BATMAN DE TRISTÁN</h1>
+    <div id="money">PLATA: $100</div>
+  </header>
+
+  <div id="wrap">
+    <!-- Resolución interna clásica 320x180 (16:9) estilo pixel art moderno -->
+    <canvas id="scene" width="320" height="180"></canvas>
+    <div id="crt"></div>
+    <div id="start">
+      <div id="card">
+        <h2>EL BATMAN DE TRISTÁN</h2>
+        <p>Domingo de mañana en Montevideo. La feria de Tristán Narvaja está llena de reliquias, discos rayados y tesoros ocultos.</p>
+        <p>Bocha encontró un muñeco de Batman de 1989, pero el feriante pide $250 y Bocha solo tiene $100.</p>
+        <button id="play">JUGAR CAPÍTULO 1</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="sentence">Caminar hacia...</div>
+
+  <section id="scumm-panel">
+    <div id="verbs">
+      <button class="verb" data-v="abrir">ABRIR</button>
+      <button class="verb" data-v="agarrar">AGARRAR</button>
+      <button class="verb" data-v="dar">DAR</button>
+      <button class="verb" data-v="cerrar">CERRAR</button>
+      <button class="verb" data-v="mirar">MIRAR</button>
+      <button class="verb" data-v="hablar">HABLAR</button>
+      <button class="verb" data-v="empujar">EMPUJAR</button>
+      <button class="verb" data-v="usar">USAR</button>
+      <button class="verb" data-v="tirar">TIRAR</button>
+    </div>
+    <div id="inv-wrap"></div>
+  </section>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  const W = 320, H = 180;
+  ctx.imageSmoothingEnabled = false;
+
+  // Paleta de colores estilo Thimbleweed Park (atmosférica, con sombras violáceas y luces cálidas)
+  const PAL = {
+    '.': null,
+    'K': '#0d0e15', // Contorno oscuro
+    'W': '#f5ebd6', // Blanco hueso
+    'S': '#d99b72', // Piel luz
+    's': '#a86b48', // Piel sombra
+    'H': '#593a2b', // Pelo castaño
+    'h': '#362118', // Pelo oscuro
+    'B': '#3a5a8c', // Campera azul Bocha
+    'b': '#223659', // Sombra campera
+    'Y': '#f4c668', // Amarillo / Oro / Luz
+    'y': '#b88332', // Ocre
+    'G': '#4e7a58', // Verde mate / Tito
+    'g': '#2e4d36', // Verde oscuro
+    'R': '#b5443c', // Rojo toldo / ladrillo
+    'r': '#6e2522', // Rojo sombra
+    'P': '#2c2f42', // Pantalón / Gris azulado
+    'p': '#191b26', // Sombra profunda
+    'M': '#8c6244', // Madera clara
+    'm': '#523624', // Madera oscura
+    'C': '#9db4c0', // Metal / Vidrio / Moneda
+    'c': '#5c707d'  // Metal sombra
+  };
+
+  // Sprites en matrices de píxeles (Cabezones estilo Ron Gilbert)
+  const SPRITES = {
+    bocha_idle: [
+      "....KKKKKK......",
+      "...KHHHHHHK.....",
+      "..KHHHHHHHHK....",
+      "..KhHHHHHHhK....",
+      "..KSSSSSSSSK....",
+      "..KSWKSWKSSK....",
+      "..KSSSSSSSSK....",
+      "..KSsKKKKsSK....",
+      "...KSSSSSSK.....",
+      "....KKKKKK......",
+      "..KKBBBBBBKK....",
+      ".KBBBBYYBBBBK...",
+      ".KBBBbBBbBBBK...",
+      ".KSKbBBBBbKSK...",
+      "..K.KPPPPK.K....",
+      "....KPPPPK......",
+      "....KpKKpK......",
+      "...KKK..KKK....."
+    ],
+    bocha_walk: [
+      "....KKKKKK......",
+      "...KHHHHHHK.....",
+      "..KHHHHHHHHK....",
+      "..KhHHHHHHhK....",
+      "..KSSSSSSSSK....",
+      "..KSWKSWKSSK....",
+      "..KSSSSSSSSK....",
+      "..KSsKKKKsSK....",
+      "...KSSSSSSK.....",
+      "....KKKKKK......",
+      "..KKBBBBBBKK....",
+      ".KBBBBYYBBBBK...",
+      ".KBBBbBBbBBBK...",
+      ".KSKbBBBBbKSK...",
+      "....KPPPPK......",
+      "...KPPKKPPK.....",
+      "..KpK....KpK....",
+      ".KKK......KKK..."
+    ],
+    tito: [
+      "....KKKKKK......",
+      "...KhhhhhhK.....",
+      "..KhhhhhhhhK....",
+      "..KSSSSSSSSK....",
+      "..KSKKSKKSSK....",
+      "..KSSSSSSSSK....",
+      "..KssKKKKssK....",
+      "...KssssssK.....",
+      "....KKKKKK......",
+      "..KKGGGGGGKK....",
+      ".KGGGGggggGGK...",
+      ".KGGGGggggGGK...",
+      ".KSKgGGGGgKSK...",
+      "....KPPPPK......",
+      "....KpKKpK......",
+      "....Kp..pK......",
+      "...KKK..KKK....."
+    ],
+    seller: [
+      "...KKKKKKKK.....",
+      "..KYYYYYYYYK....", // Gorro claro
+      ".KyyyyyyyyyyK...",
+      "..KSSSSSSSSK....",
+      "..KSWKSWKSSK....",
+      "..KSSSSSSSSK....",
+      "..KhhhhhhhhK....", // Bigote
+      "...KssssssK.....",
+      "....KKKKKK......",
+      "..KKRRRRRRKK....",
+      ".KRRRRrrrrRRK...",
+      ".KRRRRrrrrRRK...",
+      ".KSKrRRRRrKSK...",
+      "....KPPPPK......",
+      "....KpKKpK......",
+      "...KKK..KKK....."
+    ],
+    batman: [
+      "..K......K..",
+      ".KPK....KPK.",
+      ".KPPKKKKPPK.",
+      ".KPPPPPPPPK.",
+      ".KPWKPPKWPK.",
+      ".KPPPPPPPPK.",
+      "..KSSSSSSK..",
+      "...KKKKKK...",
+      ".KKPPPPPPKK.",
+      "KPPPYYYYPPPK",
+      "KPPpPPPPpPPK",
+      "K.KPPPPPPK.K",
+      "..KPPKKPPK..",
+      ".KKK....KKK."
+    ],
+    mate: [
+      "...KKKK...",
+      "..KCCCCK..",
+      ".KmmmmmmK.",
+      "KMMMMMMMMK",
+      "KMMmMMmMMK",
+      ".KmmmmmmK.",
+      "..KKKKKK.."
+    ],
+    coin: [
+      "..KKKK..",
+      ".KYYYYK.",
+      "KYYyYYYK",
+      "KYYyYYYK",
+      ".KYYYYK.",
+      "..KKKK.."
+    ],
+    box_closed: [
+      ".KKKKKKKKKKKK.",
+      "KMMMMMMMMMMMMK",
+      "KMmMmMmMmMmMmK",
+      "KMMMMMMMMMMMMK",
+      "KMmMmMmMmMmMmK",
+      "KMMMMMMMMMMMMK",
+      ".KKKKKKKKKKKK."
+    ],
+    box_open: [
+      "K............K",
+      "KMKKKKKKKKKKMK",
+      "KMMMMMMMMMMMMK",
+      "KMmMmMmMmMmMmK",
+      "KMMMMMMMMMMMMK",
+      "KMmMmMmMmMmMmK",
+      ".KKKKKKKKKKKK."
+    ]
+  };
+
+  // Pre-renderizado de sprites (normal e invertido horizontalmente)
+  const spriteCache = {};
+  function getSprite(name, flip = false) {
+    const key = name + (flip ? '_f' : '');
+    if (spriteCache[key]) return spriteCache[key];
+    const map = SPRITES[name];
+    const h = map.length;
+    const w = map[0].length;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const xctx = c.getContext('2d');
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const ch = map[y][flip ? (w - 1 - x) : x];
+        const col = PAL[ch];
+        if (col) {
+          xctx.fillStyle = col;
+          xctx.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+    spriteCache[key] = c;
+    return c;
+  }
+
+  // Estado del juego
+  let state = {
+    started: false,
+    frame: 0,
+    verb: null,
+    hoverObj: null,
+    selectedItem: null,
+    cash: 100,
+    bag: [],
+    boxOpened: false,
+    mateFound: false,
+    coinFound: false,
+    titoPaid: false,
+    batmanBought: false,
+    bocha: { x: 65, y: 148, tx: 65, ty: 148, dir: 1, moving: false, callback: null },
+    speech: { text: '', speaker: '', x: 0, y: 0, color: '#fff', timer: 0 },
+    clouds: [{x: 20, y: 14, w: 45}, {x: 150, y: 22, w: 60}, {x: 260, y: 10, w: 40}],
+    pigeons: [{x: 140, y: 156, frame: 0}, {x: 152, y: 160, frame: 15}]
+  };
+
+  // Hotspots interactivos de la escena
+  const OBJECTS = [
+    {
+      id: 'sign', name: 'cartel de Tristán Narvaja',
+      x: 6, y: 34, w: 48, h: 16, walkX: 35, walkY: 145
+    },
+    {
+      id: 'crate', name: 'cajón de verdura',
+      x: 18, y: 136, w: 22, h: 14, walkX: 44, walkY: 148
+    },
+    {
+      id: 'tito', name: 'Tito',
+      x: 102, y: 112, w: 18, h: 24, walkX: 88, walkY: 144
+    },
+    {
+      id: 'antiques', name: 'puesto de antigüedades',
+      x: 135, y: 88, w: 64, h: 36, walkX: 165, walkY: 142
+    },
+    {
+      id: 'batman', name: 'muñeco de Batman',
+      x: 244, y: 96, w: 16, h: 18, walkX: 235, walkY: 142
+    },
+    {
+      id: 'seller', name: 'feriante',
+      x: 268, y: 104, w: 18, h: 24, walkX: 255, walkY: 144
+    },
+    {
+      id: 'coin', name: 'brillo en el adoquín',
+      x: 292, y: 154, w: 12, h: 10, walkX: 282, walkY: 156,
+      hidden: () => state.coinFound
+    }
+  ];
+
+  // Funciones de dibujo con Dithering y detalle pixel art
+  function rect(x, y, w, h, col) {
+    ctx.fillStyle = col;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
+  function ditherRect(x, y, w, h, col1, col2) {
+    for (let py = y; py < y + h; py++) {
+      for (let px = x; px < x + w; px++) {
+        ctx.fillStyle = ((px + py) % 2 === 0) ? col1 : col2;
+        ctx.fillRect(px, py, 1, 1);
+      }
+    }
+  }
+
+  function drawBackground() {
+    // 1. Cielo con degradado dithered estilo Thimbleweed Park
+    rect(0, 0, W, 30, '#2b3a54');
+    ditherRect(0, 30, W, 8, '#2b3a54', '#465c7a');
+    rect(0, 38, W, 24, '#465c7a');
+    ditherRect(0, 62, W, 8, '#465c7a', '#7c8fa6');
+    rect(0, 70, W, 25, '#7c8fa6');
+
+    // Nubes pixeladas
+    ctx.fillStyle = '#a8b8cc';
+    state.clouds.forEach(c => {
+      c.x += 0.04;
+      if (c.x > W + 20) c.x = -60;
+      rect(c.x, c.y, c.w, 5, '#92a5bd');
+      rect(c.x + 6, c.y - 3, c.w - 14, 4, '#b8c8db');
+    });
+
+    // 2. Edificios antiguos montevideanos al fondo (Cordón / Centro)
+    const buildings = [
+      { x: 0, y: 38, w: 58, h: 88, c: '#544a54', trim: '#756875' },
+      { x: 58, y: 26, w: 72, h: 100, c: '#6e5854', trim: '#947872' },
+      { x: 130, y: 44, w: 66, h: 82, c: '#48525e', trim: '#677585' },
+      { x: 196, y: 30, w: 64, h: 96, c: '#6b5e4c', trim: '#8f7e67' },
+      { x: 260, y: 40, w: 60, h: 86, c: '#4e4757', trim: '#6e647a' }
+    ];
+
+    buildings.forEach(b => {
+      rect(b.x, b.y, b.w, b.h, b.c);
+      rect(b.x, b.y, b.w, 3, b.trim);
+      for (let wy = b.y + 10; wy < 105; wy += 22) {
+        for (let wx = b.x + 8; wx < b.x + b.w - 12; wx += 18) {
+          rect(wx, wy, 10, 15, '#191b26');
+          rect(wx + 1, wy + 1, 8, 13, '#2d3b4e');
+          rect(wx + 2, wy + 2, 2, 10, '#4f6885');
+          rect(wx - 1, wy + 15, 12, 2, b.trim);
+        }
+      }
+    });
+
+    // 3. Vereda y calle adoquinada con perspectiva
+    rect(0, 122, W, 12, '#696266');
+    rect(0, 133, W, 2, '#3b373a');
+    rect(0, 135, W, 45, '#2b2c36');
+
+    for (let y = 136; y < 180; y += 5) {
+      const offset = (y % 10 === 0) ? 0 : 6;
+      for (let x = offset; x < W; x += 12) {
+        rect(x, y, 10, 4, (x + y) % 3 === 0 ? '#383a47' : '#31333e');
+        rect(x, y, 10, 1, '#474a59');
+      }
+    }
+
+    // 4. Cartel callejero típico de Montevideo
+    rect(12, 34, 2, 88, '#1c1e26');
+    rect(6, 34, 48, 16, '#182b49');
+    rect(7, 35, 46, 14, '#f5ebd6');
+    rect(8, 36, 44, 12, '#1e3861');
+    ctx.fillStyle = '#f5ebd6';
+    ctx.font = '5px monospace';
+    ctx.fillText('TRISTÁN', 12, 42);
+    ctx.fillText('NARVAJA', 12, 47);
+
+    // 5. Puesto 1: Libros y Antigüedades
+    drawStall(125, 76, '#3b5946', '#23382b', 'LIBROS');
+    const bookCols = ['#b5443c', '#d99b72', '#3a5a8c', '#f4c668', '#6e647a'];
+    for (let i = 0; i < 6; i++) {
+      rect(132 + i * 10, 106, 8, 8, bookCols[i % bookCols.length]);
+      rect(132 + i * 10, 106, 8, 2, '#f5ebd6');
+    }
+
+    // 6. Puesto 2: Juguetería de colección
+    drawStall(222, 82, '#8c3b36', '#54211e', 'COLECCIÓN');
+    rect(226, 105, 12, 9, '#3a5a8c');
+    rect(262, 106, 10, 8, '#b88332');
+
+    if (!state.batmanBought) {
+      if (Math.floor(state.frame / 20) % 2 === 0) {
+        rect(250, 95, 2, 2, '#f4c668');
+      }
+      ctx.drawImage(getSprite('batman'), 246, 99);
+    }
+
+    // 7. Cajón de madera interactivo en el suelo
+    const boxSprite = state.boxOpened ? 'box_open' : 'box_closed';
+    ctx.drawImage(getSprite(boxSprite), 20, 138);
+    if (state.boxOpened && !state.mateFound) {
+      ctx.drawImage(getSprite('mate'), 23, 134);
+    }
+
+    // 8. Brillo de moneda en el suelo
+    if (!state.coinFound && Math.floor(state.frame / 12) % 3 === 0) {
+      rect(296, 157, 2, 2, '#f4c668');
+      rect(295, 158, 4, 1, '#fff');
+    }
+
+    // 9. Farola antigua con luz cálida atmosférica
+    rect(208, 45, 3, 88, '#14151c');
+    rect(204, 38, 11, 8, '#14151c');
+    rect(206, 40, 7, 5, '#f4c668');
+    ctx.fillStyle = 'rgba(244, 198, 104, 0.08)';
+    ctx.beginPath();
+    ctx.arc(209, 43, 28, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawStall(x, w, col1, col2, label) {
+    rect(x + 2, 84, 2, 48, '#191b26');
+    rect(x + w - 4, 84, 2, 48, '#191b26');
+    for (let i = 0; i < w; i += 8) {
+      rect(x + i, 78, 8, 8, (i / 8) % 2 === 0 ? col1 : '#e8dec8');
+      rect(x + i, 86, 8, 2, (i / 8) % 2 === 0 ? col2 : '#b5aa94');
+    }
+    rect(x, 114, w, 18, '#523624');
+    rect(x + 2, 115, w - 4, 14, col2);
+    rect(x, 113, w, 2, '#8c6244');
+  }
+
+  function drawEntities() {
+    state.pigeons.forEach(p => {
+      const peck = Math.floor((state.frame + p.frame) / 18) % 2;
+      rect(p.x, p.y, 4, 3, '#7c8fa6');
+      rect(p.x + (peck ? 4 : 3), p.y + (peck ? 1 : -1), 2, 2, '#a8b8cc');
+    });
+
+    const chars = [
+      {
+        id: 'tito', x: 105, y: 116,
+        sprite: 'tito', flip: state.bocha.x < 105,
+        bob: Math.sin(state.frame * 0.08) * 0.6
+      },
+      {
+        id: 'seller', x: 270, y: 110,
+        sprite: 'seller', flip: true,
+        bob: Math.sin(state.frame * 0.07 + 2) * 0.6
+      },
+      {
+        id: 'bocha', x: state.bocha.x, y: state.bocha.y - 18,
+        sprite: state.bocha.moving && (Math.floor(state.frame / 6) % 2 === 0) ? 'bocha_walk' : 'bocha_idle',
+        flip: state.bocha.dir < 0,
+        bob: state.bocha.moving ? Math.abs(Math.sin(state.frame * 0.3)) * -1.5 : 0
+      }
+    ];
+
+    chars.sort((a, b) => a.y - b.y);
+
+    chars.forEach(ch => {
+      ctx.fillStyle = 'rgba(10, 11, 18, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(ch.x + 8, ch.y + 17, 7, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.drawImage(getSprite(ch.sprite, ch.flip), Math.round(ch.x), Math.round(ch.y + ch.bob));
+    });
+  }
+
+  function drawSpeech() {
+    if (state.speech.timer <= 0) return;
+    state.speech.timer--;
+
+    ctx.font = '6px "Press Start 2P", monospace';
+    const words = state.speech.text.split(' ');
+    const lines = [];
+    let current = '';
+
+    words.forEach(w => {
+      const test = current ? current + ' ' + w : w;
+      if (ctx.measureText(test).width > 170) {
+        lines.push(current);
+        current = w;
+      } else {
+        current = test;
+      }
+    });
+    if (current) lines.push(current);
+
+    const lineH = 9;
+    const totalH = lines.length * lineH;
+    let startY = Math.max(14, state.speech.y - totalH - 6);
+
+    lines.forEach((line, idx) => {
+      const tw = ctx.measureText(line).width;
+      const tx = Math.max(8, Math.min(W - tw - 8, state.speech.x - tw / 2));
+      const ty = startY + idx * lineH;
+
+      ctx.fillStyle = '#08090d';
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oy = -1; oy <= 1; oy++) {
+          ctx.fillText(line, Math.round(tx + ox), Math.round(ty + oy));
+        }
+      }
+      ctx.fillStyle = state.speech.color;
+      ctx.fillText(line, Math.round(tx), Math.round(ty));
+    });
+  }
+
+  function say(who, text) {
+    const colors = {
+      BOCHA: '#f5ebd6',
+      TITO: '#8ae89c',
+      FERIANTE: '#ff9e7d'
+    };
+    const pos = {
+      BOCHA: { x: state.bocha.x + 8, y: state.bocha.y - 22 },
+      TITO: { x: 113, y: 112 },
+      FERIANTE: { x: 278, y: 106 }
+    };
+    const p = pos[who] || pos.BOCHA;
+    state.speech = {
+      speaker: who,
+      text,
+      x: p.x,
+      y: p.y,
+      color: colors[who] || '#fff',
+      timer: Math.max(130, text.length * 4.2)
+    };
+  }
+
+  function walkTo(x, y, cb = null) {
+    state.bocha.tx = Math.max(16, Math.min(295, x));
+    state.bocha.ty = Math.max(138, Math.min(168, y));
+    state.bocha.moving = true;
+    state.bocha.callback = cb;
+  }
+
+  function update() {
+    if (state.bocha.moving) {
+      const dx = state.bocha.tx - state.bocha.x;
+      const dy = state.bocha.ty - state.bocha.y;
+      const dist = Math.hypot(dx, dy);
+      if (Math.abs(dx) > 0.5) state.bocha.dir = dx > 0 ? 1 : -1;
+
+      if (dist < 1.5) {
+        state.bocha.x = state.bocha.tx;
+        state.bocha.y = state.bocha.ty;
+        state.bocha.moving = false;
+        if (state.bocha.callback) {
+          const fn = state.bocha.callback;
+          state.bocha.callback = null;
+          fn();
+        }
+      } else {
+        state.bocha.x += (dx / dist) * 1.1;
+        state.bocha.y += (dy / dist) * 0.75;
+      }
+    }
+  }
+
+  function loop() {
+    state.frame++;
+    update();
+    ctx.clearRect(0, 0, W, H);
+    drawBackground();
+    drawEntities();
+    drawSpeech();
+    requestAnimationFrame(loop);
+  }
+
+  function addItem(id, name, spriteName) {
+    if (!state.bag.find(i => i.id === id)) {
+      state.bag.push({ id, name, sprite: spriteName });
+      renderInventory();
+    }
+  }
+
+  function removeItem(id) {
+    state.bag = state.bag.filter(i => i.id !== id);
+    if (state.selectedItem && state.selectedItem.id === id) state.selectedItem = null;
+    renderInventory();
+  }
+
+  function renderInventory() {
+    const wrap = document.getElementById('inv-wrap');
+    wrap.innerHTML = '';
+    for (let i = 0; i < 6; i++) {
+      const slot = document.createElement('div');
+      slot.className = 'inv-slot';
+      const item = state.bag[i];
+      if (item) {
+        if (state.selectedItem && state.selectedItem.id === item.id) {
+          slot.classList.add('selected');
+        }
+        const ic = document.createElement('canvas');
+        ic.width = 16;
+        ic.height = 16;
+        const ictx = ic.getContext('2d');
+        ictx.imageSmoothingEnabled = false;
+        const sp = getSprite(item.sprite);
+        ictx.drawImage(sp, Math.floor((16 - sp.width) / 2), Math.floor((16 - sp.height) / 2));
+        slot.appendChild(ic);
+
+        const lbl = document.createElement('span');
+        lbl.textContent = item.name;
+        slot.appendChild(lbl);
+
+        slot.onclick = () => {
+          if (state.verb === 'mirar') {
+            inspectItem(item.id);
+          } else {
+            state.selectedItem = (state.selectedItem && state.selectedItem.id === item.id) ? null : item;
+            if (!state.verb) setVerb('usar');
+            renderInventory();
+            updateSentence();
+          }
+        };
+      }
+      wrap.appendChild(slot);
+    }
+  }
+
+  function inspectItem(id) {
+    const desc = {
+      billetera: `Tiene $${state.cash}. No alcanza ni para un refuerzo de milanesa y el Batman.`,
+      mate: 'Un mate de calabaza curado. Tiene grabadas las iniciales "T.N.".',
+      moneda: 'Una moneda antigua de $50 que brillaba entre los adoquines.',
+      batman: '¡El Batman articulado de 1989 con capa de tela! Una joya.'
+    };
+    say('BOCHA', desc[id] || 'Interesante.');
+  }
+
+  function setVerb(v) {
+    state.verb = (state.verb === v) ? null : v;
+    document.querySelectorAll('.verb').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.v === state.verb);
+    });
+    if (state.verb !== 'usar' && state.verb !== 'dar') {
+      state.selectedItem = null;
+      renderInventory();
+    }
+    updateSentence();
+  }
+
+  document.querySelectorAll('.verb').forEach(btn => {
+    btn.addEventListener('click', () => setVerb(btn.dataset.v));
+  });
+
+  function updateSentence() {
+    const el = document.getElementById('sentence');
+    const vNames = {
+      abrir: 'Abrir', agarrar: 'Agarrar', dar: 'Dar', cerrar: 'Cerrar',
+      mirar: 'Mirar', hablar: 'Hablar con', empujar: 'Empujar', usar: 'Usar', tirar: 'Tirar de'
+    };
+    const objName = state.hoverObj ? state.hoverObj.name : '';
+
+    if (state.selectedItem) {
+      const prep = state.verb === 'dar' ? 'a' : 'con';
+      const act = state.verb === 'dar' ? 'Dar' : 'Usar';
+      el.textContent = `${act} ${state.selectedItem.name} ${prep} ${objName || '...'}`;
+    } else if (state.verb) {
+      el.textContent = `${vNames[state.verb]} ${objName || '...'}`;
+    } else {
+      el.textContent = objName ? `Ir hacia ${objName}` : 'Caminar';
+    }
+  }
+
+  function executeAction(obj) {
+    const v = state.verb || 'default';
+    const item = state.selectedItem;
+
+    walkTo(obj.walkX, obj.walkY, () => {
+      state.bocha.dir = (obj.x + obj.w / 2) >= state.bocha.x ? 1 : -1;
+
+      if (obj.id === 'sign') {
+        say('BOCHA', 'Calle Tristán Narvaja. Todos los domingos se transforma en el universo paralelo de Montevideo.');
+      }
+      else if (obj.id === 'antiques') {
+        say('BOCHA', 'Libros viejos de historia uruguaya, discos de vinilo y ceniceros de bares que ya cerraron.');
+      }
+      else if (obj.id === 'coin') {
+        if (v === 'mirar') {
+          say('BOCHA', 'Algo metálico brilla entre los adoquines.');
+        } else {
+          state.coinFound = true;
+          state.cash += 50;
+          document.getElementById('money').textContent = `PLATA: $${state.cash}`;
+          say('BOCHA', '¡Una moneda de $50 tirada en el piso! Arrancamos bien el domingo.');
+        }
+      }
+      else if (obj.id === 'crate') {
+        if (v === 'mirar' || v === 'default') {
+          if (!state.boxOpened) say('BOCHA', 'Un cajón de madera cerrado. Pesa un poco.');
+          else if (!state.mateFound) say('BOCHA', 'Adentro del cajón hay un mate abandonado.');
+          else say('BOCHA', 'Ya está vacío.');
+        } else if (v === 'abrir') {
+          if (state.boxOpened) say('BOCHA', 'Ya lo abrí.');
+          else {
+            state.boxOpened = true;
+            say('BOCHA', '¡Listo! Adentro había un mate de calabaza.');
+          }
+        } else if (v === 'cerrar') {
+          state.boxOpened = false;
+          say('BOCHA', 'Cajón cerrado.');
+        } else if (v === 'agarrar') {
+          if (!state.boxOpened) say('BOCHA', 'El cajón es muy grande, pero está cerrado. Mejor lo abro primero.');
+          else if (!state.mateFound) {
+            state.mateFound = true;
+            addItem('mate', 'Mate', 'mate');
+            say('BOCHA', 'Agarré el mate. Está impecable, alguien se lo olvidó.');
+          } else {
+            say('BOCHA', 'No quiero cargar con el cajón entero.');
+          }
+        } else if (v === 'empujar' || v === 'tirar') {
+          say('BOCHA', 'No hace falta moverlo de lugar.');
+        }
+      }
+      else if (obj.id === 'tito') {
+        if ((v === 'dar' || v === 'usar') && item && item.id === 'mate') {
+          state.titoPaid = true;
+          removeItem('mate');
+          state.cash += 100;
+          document.getElementById('money').textContent = `PLATA: $${state.cash}`;
+          say('TITO', '¡Bocha, sos un ídolo! Pensé que lo había perdido. Tomá $100 para el ómnibus y un refuerzo.');
+        } else if (v === 'mirar') {
+          say('TITO', 'Es Tito, coleccionista de discos y cebador profesional.');
+        } else if (v === 'hablar' || v === 'default') {
+          if (state.titoPaid) {
+            say('TITO', '¡Gracias de nuevo por el mate, Bocha! Suerte con ese Batman.');
+          } else {
+            say('TITO', 'Qué hacés, Bocha. Estoy amargado: vine a la feria y perdí mi mate por acá cerca. Doy $100 al que lo encuentre.');
+          }
+        } else {
+          say('BOCHA', 'No creo que a Tito le interese eso.');
+        }
+      }
+      else if (obj.id === 'batman' || obj.id === 'seller') {
+        if (state.batmanBought) {
+          say('FERIANTE', '¡Disfrutalo, botija! Ese muñeco es historia pura.');
+          return;
+        }
+        if ((v === 'usar' || v === 'dar') && item && item.id === 'billetera') {
+          if (state.cash >= 250) {
+            state.cash -= 250;
+            state.batmanBought = true;
+            document.getElementById('money').textContent = `PLATA: $${state.cash}`;
+            addItem('batman', 'Batman', 'batman');
+            say('BOCHA', '¡SÍ! ¡El Batman de Tristán es mío! Misión cumplida.');
+          } else {
+            say('FERIANTE', `Tenés $${state.cash}, botija. El Batman sale $250 redondos. Ni un peso menos.`);
+          }
+        } else if (v === 'agarrar' && obj.id === 'batman') {
+          say('FERIANTE', '¡Quietito las manos! Primero se paga, después se toca.');
+        } else if (v === 'mirar' && obj.id === 'batman') {
+          say('BOCHA', '¡Mirá esa capa! Es el muñeco de Batman que buscaba desde chico.');
+        } else if (v === 'hablar' || v === 'default') {
+          say('FERIANTE', '¿Te gusta el Batman? Una reliquia de 1989. Por $250 te lo llevás con caja y todo.');
+        } else {
+          say('FERIANTE', 'No hago trueques, solo efectivo.');
+        }
+      }
+
+      state.verb = null;
+      state.selectedItem = null;
+      document.querySelectorAll('.verb').forEach(b => b.classList.remove('active'));
+      renderInventory();
+      updateSentence();
+    });
+  }
+
+  function getCoords(e) {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) * (W / r.width),
+      y: (e.clientY - r.top) * (H / r.height)
+    };
+  }
+
+  canvas.addEventListener('pointermove', e => {
+    if (!state.started) return;
+    const { x, y } = getCoords(e);
+    state.hoverObj = OBJECTS.find(o => (!o.hidden || !o.hidden()) && x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h) || null;
+    canvas.style.cursor = state.hoverObj ? 'pointer' : 'crosshair';
+    updateSentence();
+  });
+
+  canvas.addEventListener('pointerup', e => {
+    if (!state.started) return;
+    const { x, y } = getCoords(e);
+    const hit = OBJECTS.find(o => (!o.hidden || !o.hidden()) && x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h);
+    if (hit) {
+      executeAction(hit);
+    } else {
+      walkTo(x, y);
+    }
+  });
+
+  document.getElementById('play').addEventListener('click', () => {
+    document.getElementById('start').style.display = 'none';
+    state.started = true;
+    addItem('billetera', 'Billetera', 'coin');
+    say('BOCHA', 'Domingo en Tristán Narvaja... A ver cómo consigo los $250 para ese Batman.');
+  });
+
+  renderInventory();
+  loop();
+})();
+</script>
+</body>
+</html>
